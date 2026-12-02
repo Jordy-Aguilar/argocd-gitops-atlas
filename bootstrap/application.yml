@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitops-atlas
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Jordy-Aguilar/argocd-gitops-atlas.git   # reemplazar por tu repo público
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitops-atlas
+  syncPolicy:
+    automated:
+      prune: true      # elimina de Git lo que se quite de los manifiestos
+      selfHeal: true   # revierte cambios manuales en el clúster
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true   # Argo CD no revierte lo que se ignora arriba
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas          # el HPA controla las réplicas, no Argo CD

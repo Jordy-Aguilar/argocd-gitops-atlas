@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitops-atlas
+  namespace: gitops-atlas
+  labels:
+    app: gitops-atlas
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gitops-atlas
+  template:
+    metadata:
+      labels:
+        app: gitops-atlas
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.29-alpine   # imagen oficial; la página viene del ConfigMap
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          volumeMounts:
+            - name: web
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: web
+          configMap:
+            name: gitops-atlas-web

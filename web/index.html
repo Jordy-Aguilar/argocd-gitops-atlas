@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#090909">
+    <title>GitOps Atlas · Del repositorio al clúster</title>
+    <meta name="description" content="Guía interactiva de GitOps con Argo CD: flujo de sincronización, arquitectura, manifiestos, escalado automático con HPA y rollback. Demostración educativa.">
+    <meta property="og:title" content="GitOps Atlas · Del repositorio al clúster">
+    <meta property="og:description" content="Guía interactiva de GitOps con Argo CD y Kubernetes. Demostración educativa.">
+    <meta property="og:type" content="website">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090909'/%3E%3Cpath d='M9 22 16 8l7 14' fill='none' stroke='%23e1bdff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&family=JetBrains+Mono:wght@400&family=Lora:ital,wght@1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <a class="skip" href="#flujo">Saltar al contenido</a>
+
+    <!-- ===== Navegación ===== -->
+    <header class="nav" id="nav">
+        <div class="nav-inner">
+            <a class="brand" href="#inicio" aria-label="GitOps Atlas, inicio">GITOPS<span>.</span>ATLAS</a>
+            <nav class="nav-links" id="nav-links" aria-label="Principal">
+                <a href="#flujo">Flujo</a>
+                <a href="#arquitectura">Arquitectura</a>
+                <a href="#manifiestos">Manifiestos</a>
+                <a href="#simulador">Escalado</a>
+                <a href="#rollback">Rollback</a>
+                <a href="#guion">Guion</a>
+                <a href="#glosario">Glosario</a>
+            </nav>
+            <div class="nav-actions">
+                <a class="btn btn-filled" href="#flujo">Ver el flujo</a>
+                <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Abrir menú">
+                    <span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </header>
+    <div class="progress" id="progress" aria-hidden="true"></div>
+
+    <main>
+        <!-- ===== Hero ===== -->
+        <section class="hero" id="inicio">
+            <div class="sky" aria-hidden="true">
+                <div class="stars" id="stars"></div>
+                <svg class="cloud cloud-back" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                    <defs>
+                        <filter id="f-back" x="0" y="0" width="100%" height="100%">
+                            <feTurbulence type="fractalNoise" baseFrequency="0.0035 0.011" numOctaves="5" seed="4"/>
+                            <feColorMatrix type="matrix" values="0 0 0 0 0.30  0 0 0 0 0.20  0 0 0 0 0.62  0 0 0 2.4 -0.95"/>
+                        </filter>
+                    </defs>
+                    <rect width="100%" height="100%" filter="url(#f-back)"/>
+                </svg>
+                <svg class="cloud cloud-mid" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                    <defs>
+                        <filter id="f-mid" x="0" y="0" width="100%" height="100%">
+                            <feTurbulence type="fractalNoise" baseFrequency="0.0045 0.014" numOctaves="5" seed="11"/>
+                            <feColorMatrix type="matrix" values="0 0 0 0 0.66  0 0 0 0 0.48  0 0 0 0 0.92  0 0 0 2.3 -0.92"/>
+                        </filter>
+                    </defs>
+                    <rect width="100%" height="100%" filter="url(#f-mid)"/>
+                </svg>
+                <svg class="cloud cloud-front" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                    <defs>
+                        <filter id="f-front" x="0" y="0" width="100%" height="100%">
+                            <feTurbulence type="fractalNoise" baseFrequency="0.006 0.018" numOctaves="4" seed="23"/>
+                            <feColorMatrix type="matrix" values="0 0 0 0 0.93  0 0 0 0 0.66  0 0 0 0 0.84  0 0 0 2.2 -0.98"/>
+                        </filter>
+                    </defs>
+                    <rect width="100%" height="100%" filter="url(#f-front)"/>
+                </svg>
+                <div class="horizon"></div>
+                <div class="streak">
+                    <span class="streak-line"></span>
+                    <svg class="streak-icon" viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>
+                </div>
+            </div>
+
+            <div class="hero-grid">
+                <div class="hero-copy">
+                    <span class="tag">Demostración educativa · Simulación</span>
+                    <h1>
+                        <span class="h-serif">Tu código,</span>
+                        <span class="h-sans">del repositorio al clúster</span>
+                        <span class="h-tail"><span class="h-serif-sm">con</span> Argo CD</span>
+                    </h1>
+                    <p class="sub">Cada cambio que subes a Git se aplica solo en Kubernetes.</p>
+                    <a class="play" href="#flujo" data-autoplay>
+                        <span>Ver el flujo en 4 pasos</span>
+                        <span class="play-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg></span>
+                    </a>
+                </div>
+
+                <aside class="pass" aria-label="Resumen del despliegue">
+                    <div class="pass-head">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                        <span>Deploy Pass</span>
+                    </div>
+                    <div class="pass-route">
+                        <div><small>Origen</small><strong>GIT</strong></div>
+                        <span class="pass-arrow" aria-hidden="true">→</span>
+                        <div><small>Destino</small><strong>CLÚSTER</strong></div>
+                    </div>
+                    <h2>Se sincroniza<br>en minutos</h2>
+                    <ul class="pass-tags">
+                        <li>Automated Sync</li>
+                        <li>Prune</li>
+                        <li>SelfHeal</li>
+                    </ul>
+                    <div class="pass-actions">
+                        <a class="btn btn-pill" href="#flujo">Ver el flujo</a>
+                        <a class="btn btn-pill" href="#simulador">Simular carga</a>
+                    </div>
+                    <div class="barcode" id="barcode" aria-hidden="true"></div>
+                </aside>
+            </div>
+
+            <div class="hero-foot">
+                <span><b aria-hidden="true">+</b> Git → Argo CD → Kubernetes</span>
+                <span>Simulaciones ilustrativas</span>
+            </div>
+        </section>
+
+        <!-- ===== Por qué GitOps ===== -->
+        <section class="section" id="por-que">
+            <div class="wrap">
+                <h2 class="stamp">Por qué GitOps</h2>
+                <p class="lede">Desplegar a mano funciona hasta que algo falla y nadie sabe qué cambió. GitOps convierte cada cambio en un commit y deja que Argo CD se encargue del resto.</p>
+
+                <div class="compare" role="table" aria-label="Despliegue manual frente a GitOps">
+                    <div class="compare-row compare-head" role="row">
+                        <span role="columnheader">Aspecto</span>
+                        <span role="columnheader">Despliegue manual</span>
+                        <span role="columnheader" class="c-git">GitOps con Argo CD</span>
+                    </div>
+                    <div class="compare-row" role="row">
+                        <span class="c-topic" role="rowheader">Cambiar la app</span>
+                        <span class="c-manual" role="cell">Ejecutas <code>kubectl apply</code> desde tu equipo.</span>
+                        <span class="c-git" role="cell">Haces <code>git push</code> y Argo CD aplica el cambio.</span>
+                    </div>
+                    <div class="compare-row" role="row">
+                        <span class="c-topic" role="rowheader">Historial</span>
+                        <span class="c-manual" role="cell">Nadie recuerda quién cambió qué ni cuándo.</span>
+                        <span class="c-git" role="cell">Cada cambio es un commit con autor y fecha.</span>
+                    </div>
+                    <div class="compare-row" role="row">
+                        <span class="c-topic" role="rowheader">Desvíos</span>
+                        <span class="c-manual" role="cell">El clúster se aleja poco a poco de lo documentado.</span>
+                        <span class="c-git" role="cell"><code>selfHeal</code> revierte los cambios manuales.</span>
+                    </div>
+                    <div class="compare-row" role="row">
+                        <span class="c-topic" role="rowheader">Volver atrás</span>
+                        <span class="c-manual" role="cell">Reconstruyes la versión anterior a mano.</span>
+                        <span class="c-git" role="cell"><code>git revert</code> y Argo CD sincroniza.</span>
+                    </div>
+                    <div class="compare-row" role="row">
+                        <span class="c-topic" role="rowheader">Entornos nuevos</span>
+                        <span class="c-manual" role="cell">Repites los pasos y siempre se olvida alguno.</span>
+                        <span class="c-git" role="cell">Apuntas otra Application al mismo repositorio.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Flujo ===== -->
+        <section class="section" id="flujo">
+            <div class="wrap">
+                <h2 class="stamp">Flujo GitOps</h2>
+                <p class="lede">Git es la fuente de verdad. Argo CD vigila el repositorio y hace que el clúster coincida con lo que hay en él. Elige un paso o pulsa reproducir.</p>
+
+                <div class="route" id="route">
+                    <div class="route-line" aria-hidden="true"></div>
+                    <button class="step" type="button" data-step="0" aria-pressed="true">
+                        <i class="node" aria-hidden="true"></i>
+                        <span class="big" aria-hidden="true">01</span>
+                        <span class="step-label">Cambio en Git</span>
+                        <span class="step-link">Ver detalle →</span>
+                    </button>
+                    <button class="step" type="button" data-step="1" aria-pressed="false">
+                        <i class="node" aria-hidden="true"></i>
+                        <span class="big" aria-hidden="true">02</span>
+                        <span class="step-label">Argo CD lo detecta</span>
+                        <span class="step-link">Ver detalle →</span>
+                    </button>
+                    <button class="step" type="button" data-step="2" aria-pressed="false">
+                        <i class="node" aria-hidden="true"></i>
+                        <span class="big" aria-hidden="true">03</span>
+                        <span class="step-label">Compara Git y clúster</span>
+                        <span class="step-link">Ver detalle →</span>
+                    </button>
+                    <button class="step" type="button" data-step="3" aria-pressed="false">
+                        <i class="node" aria-hidden="true"></i>
+                        <span class="big" aria-hidden="true">04</span>
+                        <span class="step-label">Sincroniza el clúster</span>
+                        <span class="step-link">Ver detalle →</span>
+                    </button>
+                </div>
+
+                <div class="detail" aria-live="polite">
+                    <div class="detail-text">
+                        <p class="status" id="flow-status"></p>
+                        <h3 id="flow-title"></h3>
+                        <p id="flow-body"></p>
+                        <button class="btn btn-violet" id="flow-play" type="button">Reproducir</button>
+                    </div>
+                    <pre class="terminal" id="flow-term" aria-label="Ejemplo de comandos"></pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Arquitectura ===== -->
+        <section class="section" id="arquitectura">
+            <div class="wrap">
+                <h2 class="stamp">Arquitectura</h2>
+                <p class="lede">Los recursos de la tarea y cómo se conectan. Pasa el cursor, pulsa o enfoca con Tab cada pieza para ver su función.</p>
+
+                <figure class="arch">
+                    <p class="arch-hint">Desliza el diagrama horizontalmente para verlo completo →</p>
+                    <div class="arch-scroll">
+                        <svg id="arch" viewBox="0 0 1000 480" role="group" aria-labelledby="arch-title">
+                            <title id="arch-title">Arquitectura: Git, Argo CD y los recursos de Kubernetes</title>
+                            <defs>
+                                <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                                    <path d="M0 1L10 5L0 9z" fill="#f7f9fa" fill-opacity="0.85"/>
+                                </marker>
+                                <path id="packet-path" d="M250 240H620"/>
+                            </defs>
+
+                            <!-- Marcos del clúster y del namespace -->
+                            <rect class="frame" x="600" y="20" width="380" height="372" rx="19"/>
+                            <text class="lbl" x="624" y="50">Clúster Kubernetes</text>
+                            <rect class="frame" x="620" y="110" width="340" height="268" rx="14"/>
+                            <text class="lbl" x="636" y="132">ns · gitops-atlas</text>
+
+                            <!-- Conexiones -->
+                            <path class="flow" d="M135 420V290" marker-end="url(#ah)"/>
+                            <text class="lbl" x="147" y="362">git push</text>
+                            <path class="flow" d="M250 240H340" marker-end="url(#ah)"/>
+                            <text class="lbl" x="258" y="228">detecta</text>
+                            <path class="flow" d="M540 240H620" marker-end="url(#ah)"/>
+                            <text class="lbl" x="548" y="228">aplica</text>
+                            <path class="flow" d="M875 84V148" marker-end="url(#ah)"/>
+                            <text class="lbl" x="887" y="106">métricas</text>
+                            <path class="flow" d="M810 173H710V232" marker-end="url(#ah)"/>
+                            <text class="lbl" x="722" y="212">escala</text>
+                            <path class="flow" d="M780 257H810" marker-end="url(#ah)"/>
+                            <path class="flow" d="M710 316V282" marker-end="url(#ah)"/>
+                            <text class="lbl" x="722" y="304">monta</text>
+                            <path class="flow" d="M875 316V282" marker-end="url(#ah)"/>
+                            <path class="flow" d="M875 420V366" marker-end="url(#ah)"/>
+                            <text class="lbl" x="887" y="402">:30080</text>
+
+                            <!-- Piezas -->
+                            <g class="node" tabindex="0" role="button" data-node="dev" aria-label="Desarrollador">
+                                <rect class="box" x="20" y="420" width="230" height="50" rx="14"/>
+                                <text class="t" x="135" y="442" text-anchor="middle">Tú</text>
+                                <text class="s" x="135" y="460" text-anchor="middle">commit y push</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="git" aria-label="Repositorio Git">
+                                <rect class="box" x="20" y="190" width="230" height="100" rx="14"/>
+                                <text class="t" x="135" y="235" text-anchor="middle">Repositorio Git</text>
+                                <text class="s" x="135" y="257" text-anchor="middle">k8s/ · rama main</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="argo" aria-label="Argo CD">
+                                <rect class="box" x="340" y="190" width="200" height="100" rx="14"/>
+                                <text class="t" x="440" y="235" text-anchor="middle">Argo CD</text>
+                                <text class="s" x="440" y="257" text-anchor="middle">Automated Sync</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="metrics" aria-label="Metrics Server">
+                                <rect class="box" x="800" y="34" width="150" height="50" rx="14"/>
+                                <text class="t" x="875" y="56" text-anchor="middle">Metrics Server</text>
+                                <text class="s" x="875" y="74" text-anchor="middle">kube-system</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="hpa" aria-label="Horizontal Pod Autoscaler">
+                                <rect class="box" x="810" y="148" width="130" height="50" rx="14"/>
+                                <text class="t" x="875" y="170" text-anchor="middle">HPA</text>
+                                <text class="s" x="875" y="188" text-anchor="middle">2–5 · 50 % CPU</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="deploy" aria-label="Deployment">
+                                <rect class="box" x="640" y="232" width="140" height="50" rx="14"/>
+                                <text class="t" x="710" y="254" text-anchor="middle">Deployment</text>
+                                <text class="s" x="710" y="272" text-anchor="middle">2 réplicas</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="pods" aria-label="Pods de nginx">
+                                <rect class="box" x="810" y="232" width="130" height="50" rx="14"/>
+                                <text class="t" x="875" y="252" text-anchor="middle">Pods nginx</text>
+                                <rect class="pq on" x="822" y="261" width="14" height="14" rx="3"/>
+                                <rect class="pq on" x="844" y="261" width="14" height="14" rx="3"/>
+                                <rect class="pq" x="866" y="261" width="14" height="14" rx="3"/>
+                                <rect class="pq" x="888" y="261" width="14" height="14" rx="3"/>
+                                <rect class="pq" x="910" y="261" width="14" height="14" rx="3"/>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="cm" aria-label="ConfigMap">
+                                <rect class="box" x="640" y="316" width="140" height="50" rx="14"/>
+                                <text class="t" x="710" y="338" text-anchor="middle">ConfigMap</text>
+                                <text class="s" x="710" y="356" text-anchor="middle">página web</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="svc" aria-label="Service NodePort">
+                                <rect class="box" x="810" y="316" width="130" height="50" rx="14"/>
+                                <text class="t" x="875" y="338" text-anchor="middle">Service</text>
+                                <text class="s" x="875" y="356" text-anchor="middle">NodePort 30080</text>
+                            </g>
+                            <g class="node" tabindex="0" role="button" data-node="user" aria-label="Navegador del usuario">
+                                <rect class="box" x="800" y="420" width="150" height="50" rx="14"/>
+                                <text class="t" x="875" y="442" text-anchor="middle">Navegador</text>
+                                <text class="s" x="875" y="460" text-anchor="middle">IP-del-nodo:30080</text>
+                            </g>
+
+                            <!-- Paquete de datos que viaja de Git al clúster -->
+                            <circle class="packet" r="5">
+                                <animateMotion dur="4.5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.8;1" calcMode="linear">
+                                    <mpath href="#packet-path"/>
+                                </animateMotion>
+                            </circle>
+                        </svg>
+                    </div>
+                    <figcaption class="arch-info" id="arch-info" aria-live="polite">Selecciona una pieza para ver qué hace.</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <!-- ===== Manifiestos ===== -->
+        <section class="section" id="manifiestos">
+            <div class="wrap">
+                <h2 class="stamp">Manifiestos</h2>
+                <p class="lede">Los archivos que Argo CD sincroniza desde Git. Elige uno, pulsa un punto clave para resaltar sus líneas y copia los comandos para comprobarlo en el clúster.</p>
+
+                <div class="tabs" id="m-tabs" role="tablist" aria-label="Manifiestos"></div>
+
+                <div class="manifest">
+                    <div class="code-wrap">
+                        <div class="code-head">
+                            <span id="m-file"></span>
+                            <button class="btn btn-small" id="m-copy" type="button">Copiar</button>
+                        </div>
+                        <pre class="code" id="m-code" tabindex="0" aria-label="Contenido del manifiesto"></pre>
+                    </div>
+                    <div class="points">
+                        <span class="caption">Puntos clave</span>
+                        <div class="pts" id="m-points"></div>
+                        <span class="caption cmd-cap">Cómo comprobarlo</span>
+                        <div id="m-cmds"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Simulador HPA ===== -->
+        <section class="section" id="simulador">
+            <div class="wrap">
+                <h2 class="stamp">Escalado HPA</h2>
+                <p class="lede">El Horizontal Pod Autoscaler ajusta las réplicas según la CPU. Aquí: mínimo 2, máximo 5, objetivo 50 % y 50m de CPU pedidos por Pod. Mueve la carga y observa.</p>
+
+                <div class="sim">
+                    <div class="sim-panel">
+                        <label class="sim-label" for="load">Carga total de CPU</label>
+                        <div class="sim-value"><output id="load-out">20</output><span>m</span></div>
+                        <input type="range" id="load" min="0" max="150" step="1" value="20" aria-describedby="sim-help">
+                        <div class="presets">
+                            <button type="button" class="btn btn-small" data-load="0">Sin carga</button>
+                            <button type="button" class="btn btn-small" data-load="60">Carga media</button>
+                            <button type="button" class="btn btn-small" data-load="140">Pico</button>
+                        </div>
+                        <p class="formula" id="sim-help">Con 50m por Pod y objetivo 50 %, cada Pod absorbe 25m.<br><code>réplicas = ceil(carga ÷ 25m)</code>, limitado entre 2 y 5.</p>
+
+                        <div class="meter" aria-hidden="true">
+                            <div class="meter-fill" id="meter-fill"></div>
+                            <div class="meter-target"></div>
+                        </div>
+                        <p class="meter-text" id="meter-text"></p>
+                    </div>
+
+                    <div class="sim-result bloom" aria-live="polite">
+                        <span class="caption">Réplicas deseadas</span>
+                        <strong class="count" id="replicas">2</strong>
+                        <p id="sim-note"></p>
+                        <div class="pods" id="pods" aria-hidden="true"></div>
+                    </div>
+                </div>
+
+                                <div class="timeline" id="timeline">
+                    <div class="tl-head">
+                        <span class="caption">Simulación en el tiempo · 16 minutos</span>
+                        <button class="btn btn-small" id="tl-play" type="button">Reproducir</button>
+                    </div>
+                    <div class="tl-scroll">
+                        <svg id="tl-svg" viewBox="0 0 800 270" role="img" aria-label="Gráfica de la carga y las réplicas del HPA durante 16 minutos"></svg>
+                    </div>
+                    <div class="tl-legend"><span class="lg lg-load">Carga (m)</span><span class="lg lg-rep">Réplicas</span></div>
+                    <p class="tl-note" id="tl-note" aria-live="polite"></p>
+                </div>
+
+                <p class="footnote">En un clúster real, el HPA revisa las métricas cada 15 segundos. Al subir reacciona rápido, y al bajar espera una ventana de estabilización (5 minutos por defecto) para evitar oscilaciones. Este simulador no modela la tolerancia del 10 % que el HPA aplica antes de cambiar el número de réplicas.</p>
+            </div>
+        </section>
+
+        <!-- ===== Rollback ===== -->
+        <section class="section" id="rollback">
+            <div class="wrap">
+                <h2 class="stamp">Rollback</h2>
+                <p class="lede">En GitOps, volver atrás también se hace en Git. Prueba el ciclo: sube una versión con error y luego revierte el commit.</p>
+
+                <div class="rb-actions">
+                    <button class="btn btn-violet" id="rb-bad" type="button">1 · Subir v1.1.0 con error</button>
+                    <button class="btn btn-filled" id="rb-revert" type="button" disabled>2 · git revert</button>
+                    <button class="btn btn-small" id="rb-reset" type="button">Reiniciar</button>
+                </div>
+
+                <div class="rb-grid">
+                    <div class="panel">
+                        <span class="caption">Repositorio Git · rama main</span>
+                        <ol class="log" id="rb-log"></ol>
+                    </div>
+                    <div class="panel" aria-live="polite">
+                        <span class="caption">Clúster · Application en Argo CD</span>
+                        <dl class="state">
+                            <div><dt>Sync</dt><dd id="rb-sync">Synced</dd></div>
+                            <div><dt>Health</dt><dd id="rb-health">Healthy</dd></div>
+                            <div><dt>Imagen</dt><dd id="rb-image">gitops-atlas:1.0.0</dd></div>
+                            <div><dt>Pods</dt><dd id="rb-pods">2/2 Ready</dd></div>
+                        </dl>
+                        <p class="rb-note" id="rb-note"></p>
+                    </div>
+                </div>
+
+                <p class="footnote">¿Por qué no usar <code>argocd app rollback</code>? Con Automated Sync activo, Argo CD no permite esa operación: la fuente de verdad es Git, así que se revierte el commit y Argo CD sincroniza.</p>
+            </div>
+        </section>
+
+        <!-- ===== Guion de la demostración ===== -->
+        <section class="section" id="guion">
+            <div class="wrap">
+                <h2 class="stamp">Guion</h2>
+                <p class="lede">Los pasos para preparar y demostrar el despliegue, en orden. Marca cada paso al terminarlo; el avance se guarda solo en este navegador.</p>
+                <div class="guion-bar">
+                    <span id="guion-progress">0 de 0 pasos</span>
+                    <div class="g-meter" aria-hidden="true"><div class="g-fill" id="g-fill"></div></div>
+                    <button class="btn btn-small" id="guion-reset" type="button">Reiniciar</button>
+                </div>
+                <div id="guion-list"></div>
+                <p class="footnote">Los comandos son los de la práctica. Pruébalos en tu clúster antes de la clase: cada entorno tiene sus propias direcciones y tiempos.</p>
+            </div>
+        </section>
+
+        <!-- ===== Repaso ===== -->
+        <section class="section" id="repaso">
+            <div class="wrap">
+                <h2 class="stamp">Repaso</h2>
+                <p class="lede">Siete preguntas para comprobar lo que aprendiste. Las respuestas se explican al contestar.</p>
+                <div class="quiz" id="quiz"></div>
+            </div>
+        </section>
+
+        <!-- ===== Glosario ===== -->
+        <section class="section" id="glosario">
+            <div class="wrap">
+                <h2 class="stamp">Glosario</h2>
+                <div class="gloss">
+                    <details>
+                        <summary>Deployment</summary>
+                        <p>Describe cuántas réplicas de la aplicación corren, con qué imagen y con qué recursos (requests y limits). Kubernetes mantiene ese estado.</p>
+                    </details>
+                    <details>
+                        <summary>Service (NodePort)</summary>
+                        <p>Da una dirección estable a los Pods, que se eligen por etiquetas. NodePort abre un puerto del nodo para acceder desde fuera del clúster.</p>
+                    </details>
+                    <details>
+                        <summary>HPA</summary>
+                        <p>Horizontal Pod Autoscaler. Aumenta o reduce las réplicas de un Deployment según una métrica, como la CPU. Necesita Metrics Server y requests de CPU.</p>
+                    </details>
+                    <details>
+                        <summary>ConfigMap</summary>
+                        <p>Guarda datos de configuración en el clúster. Aquí contiene los archivos de la página, que se montan en el contenedor de nginx.</p>
+                    </details>
+                    <details>
+                        <summary>Application</summary>
+                        <p>Recurso de Argo CD que une un repositorio, una ruta y un destino en el clúster. Es lo que Argo CD sincroniza.</p>
+                    </details>
+                    <details>
+                        <summary>Synced / OutOfSync</summary>
+                        <p>Synced significa que el clúster coincide con Git. OutOfSync, que hay diferencias entre lo que dice el repositorio y lo que corre en el clúster.</p>
+                    </details>
+                    <details>
+                        <summary>Healthy / Degraded</summary>
+                        <p>Healthy indica que los recursos funcionan. Degraded, que algo falla, por ejemplo Pods que no llegan a estar Ready.</p>
+                    </details>
+                    <details>
+                        <summary>Automated Sync</summary>
+                        <p>Argo CD aplica los cambios de Git sin que nadie pulse Sync. Con <code>prune</code> borra lo que se quitó de Git, y con <code>selfHeal</code> revierte los cambios manuales en el clúster.</p>
+                    </details>
+                    <details>
+                        <summary>Metrics Server</summary>
+                        <p>Componente del clúster que mide el uso de CPU y memoria de los Pods. El HPA lo necesita para decidir cuántas réplicas hacen falta.</p>
+                    </details>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===== Pie ===== -->
+    <footer class="foot">
+        <p class="disclaimer">Demostración educativa. Las simulaciones de esta página son ilustrativas y no se conectan a ningún clúster.</p>
+        <div class="foot-inner">
+            <div class="foot-l">
+                <b aria-hidden="true">+</b>
+                <span>GitOps Atlas</span>
+                <span>Argo CD · Kubernetes</span>
+            </div>
+            <div class="foot-r">
+                <span id="clock">UTC --:--:--</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-label="Con cariño"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>
+            </div>
+        </div>
+    </footer>
+
+    <script src="manifests.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

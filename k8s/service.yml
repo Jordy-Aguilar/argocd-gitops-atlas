@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitops-atlas
+  namespace: gitops-atlas
+  labels:
+    app: gitops-atlas
+spec:
+  type: NodePort
+  selector:
+    app: gitops-atlas
+  ports:
+    - name: http
+      port: 80          # puerto del Service
+      targetPort: http  # puerto del contenedor (containerPort 80)
+      nodePort: 30080   # acceso desde fuera del clúster
