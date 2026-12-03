@@ -30,7 +30,7 @@
                 <a href="#manifiestos">Manifiestos</a>
                 <a href="#simulador">Escalado</a>
                 <a href="#rollback">Rollback</a>
-                <a href="#guion">Guion</a>
+                <a href="#comandos">Comandos</a>
                 <a href="#glosario">Glosario</a>
             </nav>
             <div class="nav-actions">
@@ -433,18 +433,24 @@
             </div>
         </section>
 
-        <!-- ===== Guion de la demostración ===== -->
-        <section class="section" id="guion">
+        <!-- ===== Comandos ===== -->
+        <section class="section" id="comandos">
             <div class="wrap">
-                <h2 class="stamp">Guion</h2>
-                <p class="lede">Los pasos para preparar y demostrar el despliegue, en orden. Marca cada paso al terminarlo; el avance se guarda solo en este navegador.</p>
-                <div class="guion-bar">
-                    <span id="guion-progress">0 de 0 pasos</span>
-                    <div class="g-meter" aria-hidden="true"><div class="g-fill" id="g-fill"></div></div>
-                    <button class="btn btn-small" id="guion-reset" type="button">Reiniciar</button>
+                <h2 class="stamp">Comandos</h2>
+                <p class="lede">Los comandos de la práctica, en orden, para copiar y pegar. Cuando hace falta una segunda terminal, cada bloque indica en qué ventana va.</p>
+                <div class="win-legend">
+                    <span><span class="win win-a">Ventana A</span> la principal: casi todos los comandos</span>
+                    <span><span class="win win-b">Ventana B</span> la que vigila: se queda abierta mirando el HPA</span>
                 </div>
-                <div id="guion-list"></div>
-                <p class="footnote">Los comandos son los de la práctica. Pruébalos en tu clúster antes de la clase: cada entorno tiene sus propias direcciones y tiempos.</p>
+                <div class="guion-bar">
+                    <span id="cmd-progress">0 de 0 pasos</span>
+                    <div class="g-meter" aria-hidden="true"><div class="g-fill" id="cmd-fill"></div></div>
+                    <button class="btn btn-small" id="cmd-reset" type="button">Reiniciar</button>
+                </div>
+                <div id="cmd-list"></div>
+                <span class="caption fail-cap">Si algo falla</span>
+                <div class="gloss" id="fail-list"></div>
+                <p class="footnote">Son los comandos usados en la práctica, en un clúster de Killercoda. Las direcciones y los tiempos cambian en cada sesión. El avance se guarda solo en este navegador.</p>
             </div>
         </section>
 

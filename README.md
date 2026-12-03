@@ -2,7 +2,7 @@
 
 Guía interactiva de GitOps (HTML, CSS y JS puros) desplegada en Kubernetes con Argo CD. El repositorio es la fuente de verdad.
 
-La página explica por qué GitOps, el flujo Git → Argo CD → clúster, la arquitectura de los recursos, los manifiestos con puntos clave, el escalado del HPA (simulador y gráfica en el tiempo) y el rollback. Incluye un guion de demostración con casillas y comandos copiables, y un repaso de 7 preguntas. Es una demostración educativa: las simulaciones no se conectan a ningún clúster.
+La página explica por qué GitOps, el flujo Git → Argo CD → clúster, la arquitectura de los recursos, los manifiestos con puntos clave, el escalado del HPA (simulador y gráfica en el tiempo) y el rollback. Incluye una sección de comandos en orden (con casillas, ventanas A y B para la segunda terminal y soluciones a los errores más comunes) y un repaso de 7 preguntas. Es una demostración educativa: las simulaciones no se conectan a ningún clúster.
 
 ## Estructura
 

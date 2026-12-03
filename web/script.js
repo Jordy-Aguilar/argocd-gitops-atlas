@@ -75,7 +75,7 @@
     }
 
     /* ---------- Aparición suave al hacer scroll ---------- */
-    const revealTargets = $$('.lede, .compare, .route, .detail, .arch, .tabs, .manifest, .sim, .timeline, .rb-actions, .rb-grid, .guion-bar, #guion-list, .quiz, .gloss, .footnote');
+    const revealTargets = $$('.lede, .compare, .route, .detail, .arch, .tabs, .manifest, .sim, .timeline, .rb-actions, .rb-grid, .guion-bar, #cmd-list, .quiz, .gloss, .footnote');
     revealTargets.forEach((el) => el.classList.add('reveal'));
     if ('IntersectionObserver' in window && !reduceMotion) {
         const reveal = new IntersectionObserver((entries) => {
@@ -651,129 +651,299 @@
         });
     }
 
-    /* ---------- Guion de la demostración ---------- */
-    const GUION = [
+    /* ---------- Comandos de la práctica ---------- */
+    // win: 'A' (ventana principal) · 'B' (ventana para vigilar) · null (sin ventana, pasos en el navegador)
+    // Cada bloque tiene cmds (comandos para copiar) o todo (pasos en el navegador, sin copiar).
+    const CMD_PHASES = [
         {
-            phase: 'Antes de la clase',
+            phase: '1 · Preparar el clúster',
             steps: [
                 {
-                    title: 'Abrir el clúster y comprobar el nodo',
-                    note: 'Abre un playground de Kubernetes (por ejemplo Killercoda) y espera a que el nodo esté Ready.',
-                    cmds: ['kubectl get nodes'],
+                    title: 'Abrir el clúster',
+                    note: 'Playground de Kubernetes en Killercoda. En su terminal se pega con Ctrl+Shift+V.',
+                    blocks: [
+                        { win: null, todo: ['Abre killercoda.com/playgrounds/scenario/kubernetes, inicia sesión y pulsa Start.', 'Para la ventana B, pulsa + junto a la pestaña de la terminal y se abre otra.'] },
+                        { win: 'A', cmds: ['kubectl get nodes', 'kubectl get pods -A'] },
+                    ],
                 },
                 {
-                    title: 'Instalar Metrics Server',
-                    note: 'El HPA lo necesita para leer la CPU. En un laboratorio suele hacer falta --kubelet-insecure-tls.',
-                    cmds: [
-                        'kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml',
-                        `kubectl patch deployment metrics-server -n kube-system --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'`,
-                        'kubectl top nodes',
+                    title: 'Metrics Server',
+                    note: 'El HPA lo necesita para leer la CPU. El parche es necesario en los laboratorios.',
+                    blocks: [
+                        {
+                            win: 'A', cmds: [
+                                'kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml',
+                                `kubectl patch deployment metrics-server -n kube-system --type='json' -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'`,
+                                'kubectl rollout status deployment metrics-server -n kube-system',
+                            ],
+                        },
+                        { win: 'A', after: 'Espera unos 30 segundos antes de este.', cmds: ['kubectl top nodes'] },
                     ],
                 },
                 {
                     title: 'Instalar Argo CD',
-                    note: 'El modo server-side evita el límite de tamaño de anotaciones de los CRD.',
-                    cmds: [
-                        'kubectl create namespace argocd',
-                        'kubectl apply --server-side --force-conflicts -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml',
-                        'kubectl get pods -n argocd',
+                    note: 'Con --server-side, porque los CRD son demasiado grandes para el apply normal.',
+                    blocks: [
+                        {
+                            win: 'A', cmds: [
+                                'kubectl create namespace argocd',
+                                'kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml',
+                                'kubectl wait --for=condition=Ready pods --all -n argocd --timeout=300s',
+                                'kubectl get pods -n argocd',
+                            ],
+                        },
                     ],
                 },
                 {
-                    title: 'Clonar el repositorio',
-                    note: 'Así tienes a mano bootstrap/application.yml.',
-                    cmds: ['git clone https://github.com/Jordy-Aguilar/argocd-gitops-atlas.git', 'cd argocd-gitops-atlas'],
-                },
-                {
-                    title: 'Abrir la interfaz de Argo CD (opcional)',
-                    note: 'El usuario es admin. En Killercoda usa el acceso de puertos del laboratorio en lugar del port-forward.',
-                    cmds: [
-                        'kubectl port-forward svc/argocd-server -n argocd 8080:443',
-                        'kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d',
+                    title: 'Abrir la interfaz de Argo CD',
+                    note: 'Se pone en modo HTTP y se expone el puerto 80 en el NodePort 30443. Así no se repiten las redirecciones.',
+                    blocks: [
+                        {
+                            win: 'A', cmds: [
+                                `kubectl patch configmap argocd-cmd-params-cm -n argocd --type merge -p '{"data":{"server.insecure":"true"}}'`,
+                                'kubectl rollout restart deployment argocd-server -n argocd',
+                                'kubectl rollout status deployment argocd-server -n argocd',
+                                `kubectl patch svc argocd-server -n argocd --type json -p '[{"op":"replace","path":"/spec/ports","value":[{"name":"http","port":80,"targetPort":8080,"nodePort":30443}]}]'`,
+                                'kubectl get svc argocd-server -n argocd',
+                            ],
+                        },
+                        { win: 'A', after: 'Contraseña del usuario admin:', cmds: ['kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo'] },
+                        { win: null, todo: ['Menú Traffic / Ports de Killercoda → puerto 30443. La dirección debe empezar con http://.', 'Entra con admin y esa contraseña.'] },
                     ],
                 },
             ],
         },
         {
-            phase: 'Durante la demostración',
+            phase: '2 · Desplegar desde Git',
             steps: [
                 {
                     title: 'Crear la Application',
-                    note: 'Argo CD lee el repositorio y crea los recursos en el namespace gitops-atlas.',
-                    cmds: ['kubectl apply -f bootstrap/application.yml', 'kubectl get application -n argocd'],
+                    note: 'Argo CD descarga el repositorio y crea todo en el namespace gitops-atlas.',
+                    blocks: [
+                        { win: 'A', cmds: ['kubectl apply -f https://raw.githubusercontent.com/Jordy-Aguilar/argocd-gitops-atlas/main/bootstrap/application.yml', 'kubectl get application -n argocd'] },
+                        { win: null, todo: ['En Argo CD entra a la tarjeta gitops-atlas. Debe quedar Healthy y Synced.'] },
+                    ],
                 },
                 {
-                    title: 'Mostrar los recursos creados',
-                    note: 'Deployment 2/2, Service 80:30080 y HPA de 2 a 5 réplicas.',
-                    cmds: ['kubectl get deploy,svc,hpa -n gitops-atlas'],
+                    title: 'Verificar los recursos y la página',
+                    blocks: [
+                        { win: 'A', cmds: ['kubectl get all,hpa,cm -n gitops-atlas'] },
+                        { win: null, todo: ['Traffic / Ports → puerto 30080. Debe cargar la página.'] },
+                    ],
                 },
-                {
-                    title: 'Abrir la aplicación por el NodePort',
-                    note: 'Entra por http://IP-DEL-NODO:30080. En Killercoda, usa el puerto 30080 del acceso de tráfico.',
-                    cmds: ['kubectl get pods -n gitops-atlas -o wide'],
-                },
+            ],
+        },
+        {
+            phase: '3 · Escalar con carga',
+            steps: [
                 {
                     title: 'Generar carga y ver subir el HPA',
-                    note: 'Lanza tres generadores de carga; la CPU debe superar el 50 % del request para que escale.',
-                    cmds: [
-                        'kubectl run carga1 -n gitops-atlas --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://gitops-atlas > /dev/null; done"',
-                        'kubectl run carga2 -n gitops-atlas --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://gitops-atlas > /dev/null; done"',
-                        'kubectl run carga3 -n gitops-atlas --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://gitops-atlas > /dev/null; done"',
-                        'kubectl get hpa -n gitops-atlas -w',
+                    note: 'Primero la ventana B, para ver el cambio en vivo. La CPU debe pasar del 50 %: espera de 1 a 3 minutos.',
+                    blocks: [
+                        { win: 'B', cmds: ['kubectl get hpa -n gitops-atlas -w'] },
+                        {
+                            win: 'A', cmds: [
+                                'kubectl run carga -n gitops-atlas --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://gitops-atlas > /dev/null; done"',
+                                'kubectl run carga2 -n gitops-atlas --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://gitops-atlas > /dev/null; done"',
+                                'kubectl run carga3 -n gitops-atlas --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://gitops-atlas > /dev/null; done"',
+                            ],
+                        },
+                        { win: 'A', after: 'Cuando las réplicas pasen de 2:', cmds: ['kubectl get pods -n gitops-atlas'] },
                     ],
                 },
                 {
                     title: 'Quitar la carga y ver bajar el HPA',
-                    note: 'Tras la ventana de estabilización (unos 5 minutos) vuelve a 2 réplicas.',
-                    cmds: ['kubectl delete pod carga1 carga2 carga3 -n gitops-atlas', 'kubectl get hpa -n gitops-atlas -w'],
-                },
-                {
-                    title: 'Demostrar GitOps con un commit',
-                    note: 'Edita k8s/hpa.yml en GitHub (por ejemplo maxReplicas: 4), haz commit y pulsa Refresh en Argo CD. Argo CD sincroniza solo.',
-                    cmds: ['kubectl get hpa gitops-atlas -n gitops-atlas -o jsonpath="{.spec.maxReplicas}"'],
-                },
-                {
-                    title: 'Demostrar selfHeal (opcional)',
-                    note: 'Cambia a mano un límite de memoria; Argo CD debería revertirlo en unos segundos. Esto reinicia los Pods mientras ocurre.',
-                    cmds: [
-                        `kubectl patch deploy gitops-atlas -n gitops-atlas --type=json -p='[{"op":"replace","path":"/spec/template/spec/containers/0/resources/limits/memory","value":"256Mi"}]'`,
-                        'kubectl get deploy gitops-atlas -n gitops-atlas -o jsonpath="{.spec.template.spec.containers[0].resources.limits.memory}"',
+                    note: 'El HPA espera unos 5 minutos antes de bajar a 2 réplicas. Es normal.',
+                    blocks: [
+                        { win: 'A', cmds: ['kubectl delete pod carga carga2 carga3 -n gitops-atlas --force'] },
+                        { win: 'B', todo: ['Mira la ventana B hasta que REPLICAS diga 2.'] },
+                        { win: 'A', after: 'Para confirmar:', cmds: ['kubectl get hpa -n gitops-atlas'] },
                     ],
                 },
             ],
         },
         {
-            phase: 'Si algo falla',
+            phase: '4 · GitOps en acción',
             steps: [
                 {
-                    title: 'La Application aparece OutOfSync y no cambia',
-                    note: 'Pulsa Refresh o Sync en Argo CD. Por defecto revisa el repositorio cada 3 minutos.',
-                    cmds: ['kubectl describe application gitops-atlas -n argocd'],
+                    title: 'Cambio por commit',
+                    note: 'Se edita en GitHub, sin tocar el clúster.',
+                    blocks: [
+                        {
+                            win: null, todo: [
+                                'GitHub → k8s/hpa.yml → lápiz (Edit this file).',
+                                'Cambia maxReplicas: 5 por maxReplicas: 6.',
+                                'Commit changes → mensaje «Subir maxReplicas del HPA a 6» → Commit directly to the main branch.',
+                                'En Argo CD pulsa REFRESH (arriba, a la derecha de DELETE). Debe mostrar el hash nuevo y Synced.',
+                            ],
+                        },
+                        { win: 'A', cmds: ['kubectl get hpa -n gitops-atlas'] },
+                    ],
                 },
                 {
-                    title: 'El HPA muestra <unknown> en la CPU',
-                    note: 'Metrics Server aún no tiene datos o no está sano. Espera un minuto y revisa.',
-                    cmds: ['kubectl get pods -n kube-system | grep metrics-server', 'kubectl top pods -n gitops-atlas'],
+                    title: 'Rollback con otro commit',
+                    note: 'GitHub no ofrece Revert en commits directos. Con Automated Sync el rollback es un commit.',
+                    blocks: [
+                        {
+                            win: null, todo: [
+                                'Vuelve a editar k8s/hpa.yml: maxReplicas: 6 por maxReplicas: 5.',
+                                'Mensaje «Revertir maxReplicas del HPA a 5» → commit directo a main.',
+                                'En Argo CD: REFRESH y, si quieres la captura, HISTORY AND ROLLBACK.',
+                            ],
+                        },
+                        { win: 'A', cmds: ['kubectl get hpa -n gitops-atlas'] },
+                    ],
+                },
+                {
+                    title: 'Self-heal',
+                    note: 'Cambia el clúster a mano y Argo CD lo corrige. Una sola línea: muestra el 10 y luego el 5.',
+                    blocks: [
+                        {
+                            win: 'A', cmds: [
+                                `kubectl patch hpa gitops-atlas -n gitops-atlas --type merge -p '{"spec":{"maxReplicas":10}}'; kubectl get hpa -n gitops-atlas; echo "--- esperando a Argo CD ---"; sleep 20; kubectl get hpa -n gitops-atlas`,
+                            ],
+                        },
+                    ],
                 },
             ],
         },
     ];
 
-    const guionList = $('#guion-list');
-    const guionProgress = $('#guion-progress');
-    const guionFill = $('#g-fill');
-    const GUION_KEY = 'gitops-atlas:guion';
+    // Problemas que aparecieron en la práctica y cómo salir de ellos.
+    const CMD_FAILS = [
+        {
+            q: 'La interfaz de Argo CD da ERR_TOO_MANY_REDIRECTS',
+            a: 'Argo CD fuerza HTTPS y el proxy ya le habla por HTTP. Aplica el modo HTTP y expón el puerto 80. Abre la dirección con http:// y, si sigue igual, usa una ventana de incógnito.',
+            cmds: [
+                `kubectl patch configmap argocd-cmd-params-cm -n argocd --type merge -p '{"data":{"server.insecure":"true"}}'`,
+                'kubectl rollout restart deployment argocd-server -n argocd',
+                `kubectl patch svc argocd-server -n argocd --type json -p '[{"op":"replace","path":"/spec/ports","value":[{"name":"http","port":80,"targetPort":8080,"nodePort":30443}]}]'`,
+            ],
+        },
+        {
+            q: 'La terminal se borró o dice «Reconectando»',
+            a: 'Es del playground, no del clúster: los recursos siguen ahí. Comprueba y sigue desde el paso en que estabas. Si dice que no existe el namespace, la sesión expiró y hay que rehacer desde Metrics Server.',
+            cmds: ['kubectl get pods -n argocd', 'kubectl get application -n argocd'],
+        },
+        {
+            q: 'La página de Argo CD no carga por el NodePort',
+            a: 'Usa un port-forward en segundo plano y abre el puerto 8080 en Traffic / Ports. Si la terminal se reconecta, el port-forward se corta: vuelve a pegar el comando.',
+            cmds: [
+                'nohup kubectl port-forward --address 0.0.0.0 svc/argocd-server -n argocd 8080:80 > /tmp/pf.log 2>&1 &',
+                'sleep 3; curl -sI http://localhost:8080 | head -3',
+            ],
+        },
+        {
+            q: 'Olvidé la contraseña de admin',
+            a: 'Se guarda en un Secret del clúster.',
+            cmds: ['kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo'],
+        },
+        {
+            q: 'kubectl top o el HPA muestran <unknown>',
+            a: 'Metrics Server aún no tiene datos. Espera 1 o 2 minutos. Si sigue, revisa que esté Running y que tenga el parche --kubelet-insecure-tls.',
+            cmds: ['kubectl get pods -n kube-system | grep metrics-server', 'kubectl top pods -n gitops-atlas'],
+        },
+        {
+            q: 'El HPA no sube de 2 réplicas',
+            a: 'Falta carga o tiempo. Comprueba que los Pods de carga estén Running y espera de 1 a 3 minutos.',
+            cmds: ['kubectl get pods -n gitops-atlas', 'kubectl top pods -n gitops-atlas'],
+        },
+        {
+            q: 'La Application sigue OutOfSync después del commit',
+            a: 'Argo CD revisa el repositorio cada 3 minutos. Pulsa REFRESH en la aplicación. Si hay un error, aparece en la descripción.',
+            cmds: ['kubectl describe application gitops-atlas -n argocd | tail -30'],
+        },
+        {
+            q: 'Un Pod queda en Pending o ImagePullBackOff',
+            a: 'Está descargando la imagen de nginx o el nodo está justo de recursos. Espera un minuto y mira los eventos.',
+            cmds: ['kubectl get pods -n gitops-atlas', 'kubectl describe pod -n gitops-atlas | tail -20'],
+        },
+        {
+            q: 'kubectl apply dice «metadata.annotations: Too long»',
+            a: 'Faltó --server-side en la instalación de Argo CD. Repite el apply con esa opción.',
+            cmds: ['kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml'],
+        },
+        {
+            q: 'GitHub no muestra el botón Revert',
+            a: 'Solo aparece en Pull Requests fusionados. Para volver atrás, edita el archivo y haz otro commit con el valor anterior.',
+            cmds: [],
+        },
+        {
+            q: 'Quedaron los Pods de carga corriendo',
+            a: 'Bórralos. Si dicen que no existen, ya estaban borrados.',
+            cmds: ['kubectl delete pod carga carga2 carga3 -n gitops-atlas --force'],
+        },
+    ];
+
+    const cmdList = $('#cmd-list');
+    const cmdProgress = $('#cmd-progress');
+    const cmdFill = $('#cmd-fill');
+    const CMD_KEY = 'gitops-atlas:comandos';
     const readDone = () => {
-        try { return new Set(JSON.parse(localStorage.getItem(GUION_KEY) || '[]')); } catch (e) { return new Set(); }
+        try { return new Set(JSON.parse(localStorage.getItem(CMD_KEY) || '[]')); } catch (e) { return new Set(); }
     };
     const writeDone = (set) => {
-        try { localStorage.setItem(GUION_KEY, JSON.stringify([...set])); } catch (e) { /* sin almacenamiento */ }
+        try { localStorage.setItem(CMD_KEY, JSON.stringify([...set])); } catch (e) { /* sin almacenamiento */ }
     };
 
-    if (guionList) {
+    function cmdLine(command) {
+        const line = document.createElement('div');
+        line.className = 'cmd';
+        const code = document.createElement('code');
+        code.textContent = command;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-small';
+        btn.textContent = 'Copiar';
+        btn.addEventListener('click', () => copyText(command, btn));
+        line.append(code, btn);
+        return line;
+    }
+
+    function cmdBlock(block) {
+        const wrap = document.createElement('div');
+        wrap.className = 'cblock';
+        if (block.win) {
+            const head = document.createElement('div');
+            head.className = 'chead';
+            const tag = document.createElement('span');
+            tag.className = 'win win-' + block.win.toLowerCase();
+            tag.textContent = 'Ventana ' + block.win;
+            head.appendChild(tag);
+            if (block.after) {
+                const hint = document.createElement('span');
+                hint.className = 'chint';
+                hint.textContent = block.after;
+                head.appendChild(hint);
+            }
+            if (block.cmds && block.cmds.length > 1) {
+                const all = document.createElement('button');
+                all.type = 'button';
+                all.className = 'btn btn-small';
+                all.textContent = 'Copiar todo';
+                all.addEventListener('click', () => copyText(block.cmds.join('\n'), all));
+                head.appendChild(all);
+            }
+            wrap.appendChild(head);
+        }
+        if (block.cmds) block.cmds.forEach((c) => wrap.appendChild(cmdLine(c)));
+        if (block.todo) {
+            const ul = document.createElement('ul');
+            ul.className = 'ctodo';
+            block.todo.forEach((t) => {
+                const li = document.createElement('li');
+                li.textContent = t;
+                ul.appendChild(li);
+            });
+            wrap.appendChild(ul);
+        }
+        return wrap;
+    }
+
+    if (cmdList) {
         const done = readDone();
         const boxes = [];
-        const total = GUION.reduce((n, g) => n + g.steps.length, 0);
+        const total = CMD_PHASES.reduce((n, g) => n + g.steps.length, 0);
 
         const refresh = () => {
             boxes.forEach(({ id, box, row }) => {
@@ -782,11 +952,12 @@
                 row.classList.toggle('done', on);
             });
             const count = boxes.filter(({ id }) => done.has(id)).length;
-            guionProgress.textContent = `${count} de ${total} pasos`;
-            guionFill.style.width = ((count / total) * 100).toFixed(0) + '%';
+            cmdProgress.textContent = `${count} de ${total} pasos`;
+            cmdFill.style.width = ((count / total) * 100).toFixed(0) + '%';
         };
 
-        GUION.forEach((group, gi) => {
+        let n = 0;
+        CMD_PHASES.forEach((group, gi) => {
             const section = document.createElement('div');
             section.className = 'g-phase';
             const cap = document.createElement('span');
@@ -795,6 +966,7 @@
             section.appendChild(cap);
 
             group.steps.forEach((step, si) => {
+                n += 1;
                 const id = `${gi}-${si}`;
                 const row = document.createElement('div');
                 row.className = 'gstep';
@@ -814,7 +986,7 @@
                 const body = document.createElement('div');
                 body.className = 'gbody';
                 const h = document.createElement('h3');
-                h.textContent = step.title;
+                h.textContent = `${n}. ${step.title}`;
                 body.appendChild(h);
                 if (step.note) {
                     const p = document.createElement('p');
@@ -823,34 +995,44 @@
                 }
                 const cmds = document.createElement('div');
                 cmds.className = 'gcmds';
-                step.cmds.forEach((command) => {
-                    const line = document.createElement('div');
-                    line.className = 'cmd';
-                    const code = document.createElement('code');
-                    code.textContent = command;
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'btn btn-small';
-                    btn.textContent = 'Copiar';
-                    btn.addEventListener('click', () => copyText(command, btn));
-                    line.append(code, btn);
-                    cmds.appendChild(line);
-                });
+                step.blocks.forEach((b) => cmds.appendChild(cmdBlock(b)));
                 body.appendChild(cmds);
 
                 row.append(box, body);
                 section.appendChild(row);
                 boxes.push({ id, box, row });
             });
-            guionList.appendChild(section);
+            cmdList.appendChild(section);
         });
 
-        $('#guion-reset').addEventListener('click', () => {
+        $('#cmd-reset').addEventListener('click', () => {
             done.clear();
             writeDone(done);
             refresh();
         });
         refresh();
+    }
+
+    const failList = $('#fail-list');
+    if (failList) {
+        CMD_FAILS.forEach((f) => {
+            const d = document.createElement('details');
+            const s = document.createElement('summary');
+            s.textContent = f.q;
+            const box = document.createElement('div');
+            box.className = 'fail-body';
+            const p = document.createElement('p');
+            p.textContent = f.a;
+            box.appendChild(p);
+            if (f.cmds.length) {
+                const wrap = document.createElement('div');
+                wrap.className = 'cblock';
+                f.cmds.forEach((c) => wrap.appendChild(cmdLine(c)));
+                box.appendChild(wrap);
+            }
+            d.append(s, box);
+            failList.appendChild(d);
+        });
     }
 
     /* ---------- Repaso (quiz) ---------- */

@@ -726,3 +726,31 @@ input[type="range"]::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
     .hero .pass { transform: none; }
 }
+
+/* =========================================================
+   Sección Comandos: ventanas A y B, pasos en el navegador, fallos
+   ========================================================= */
+.win-legend {
+    margin-top: 28px; display: flex; flex-wrap: wrap; gap: 12px 32px;
+    font-size: 15px; font-weight: 300; color: var(--color-steel);
+}
+.win {
+    display: inline-block; margin-right: 10px; padding: 4px 12px; border-radius: var(--radius-pill);
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap;
+}
+.win-a { background: var(--color-signal-violet); border: 1px solid var(--color-signal-violet); color: #fff; }
+.win-b { background: transparent; border: 1px solid var(--color-lavender-mist); color: var(--color-lavender-mist); }
+
+.cblock { margin-top: 16px; }
+.cblock:first-child { margin-top: 12px; }
+.chead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.chead .win { margin-right: 0; }
+.chead .btn { margin-left: auto; }
+.chint { font-size: 14px; font-weight: 300; color: var(--color-steel); }
+.ctodo { margin: 4px 0 0; padding-left: 20px; max-width: 680px; font-size: 15px; font-weight: 300; color: rgba(247, 249, 250, 0.85); }
+.ctodo li { margin-top: 6px; }
+.ctodo li::marker { color: var(--color-lavender-mist); }
+
+.fail-cap { display: block; margin-top: 72px; }
+.fail-body { padding-bottom: 28px; max-width: 760px; }
+.gloss details .fail-body p { padding: 0 0 4px; font-size: 16px; }
